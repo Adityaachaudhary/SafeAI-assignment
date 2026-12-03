@@ -60,6 +60,7 @@ section { background: var(--surface-1); border: 1px solid var(--border); border-
 /* Needs attention */
 .attention { border-left: 4px solid var(--critical); }
 .attention.clear { border-left-color: var(--good); }
+.attention.empty { border-left-color: var(--border); }
 .attention ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .attention li button {
   all: unset; cursor: pointer; display: flex; gap: 10px; align-items: baseline; width: 100%;

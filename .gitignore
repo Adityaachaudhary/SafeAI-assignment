@@ -1,4 +1,22 @@
+# Dependencies (none today, but keep them out if added)
 node_modules/
-.claude/
-*.log
+
+# Secrets and local config — this app needs none; never commit them
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and test output
+*.log
+npm-debug.log*
+coverage/
+
+# Editor / OS / tool files
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini

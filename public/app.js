@@ -76,7 +76,12 @@ function renderAlerts(sum) {
   const box = $('#attention');
   const ul = $('#alerts');
   ul.replaceChildren();
-  box.classList.toggle('clear', sum.alerts.length === 0);
+  box.classList.toggle('clear', sum.alerts.length === 0 && sum.services.length > 0);
+  box.classList.toggle('empty', sum.services.length === 0);
+  if (!sum.services.length) {
+    ul.append(el('li', {}, 'No data matches these filters — nothing to assess. Try Reset.'));
+    return;
+  }
   if (!sum.windows.previous) {
     ul.append(el('li', {}, 'Pick at least two days to compare periods.'));
     return;
