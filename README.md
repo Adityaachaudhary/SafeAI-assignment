@@ -3,9 +3,11 @@
 The first page an operations lead opens each morning: 30 days of usage for eight
 services, boiled down to what changed, what needs attention, and what it costs.
 
+**Live:** https://ops-morning-dashboard.vercel.app
+
 ```
 npm start        # http://localhost:3000
-npm test         # 24 tests
+npm test         # 26 tests
 ```
 
 Needs Node 20 or newer. There are **no dependencies**, so there is nothing to install.
@@ -92,12 +94,20 @@ A 2.5× rise in errors or a 2× rise in latency makes it *critical*. Every rule 
 relative and an absolute rise, so tiny bases don't set off alerts. When fewer than 14 days are
 selected, the range is split in half for the comparison.
 
+## Deploying (Vercel)
+
+`vercel.json` serves `public/` as static files and rewrites `/api/*` to one serverless
+function, `api/index.js`. That function wraps the same request handler `npm start` uses, so
+the live site and the local server behave identically. Deploy with `npx vercel --prod`.
+No environment variables or secrets are needed.
+
 ## Layout
 
 ```
 src/clean.js     validate + normalise + dedupe; returns { records, issues }
 src/analyze.js   filters, windows, KPIs, alert rules
-src/server.js    node:http API + static files
+src/server.js    request handler (shared) + node:http server for `npm start`
+api/index.js     Vercel serverless entry point (reuses the handler)
 public/          index.html, app.js, styles.css (no build step, no libraries)
 test/            node:test: cleaning rules, analysis on the real file, API end to end
 ```

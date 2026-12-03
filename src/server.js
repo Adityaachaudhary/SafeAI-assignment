@@ -61,13 +61,18 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
 }
 
-export function createApp(data = loadData()) {
+/**
+ * The request handler on its own, so the same code runs under `npm start`
+ * (wrapped in http.createServer below) and as a Vercel serverless function
+ * (api/index.js), which passes in Node-style req/res objects.
+ */
+export function createHandler(data = loadData()) {
   const services = [...new Set(data.records.map((r) => r.service))].sort();
   const regionOf = Object.fromEntries(data.records.map((r) => [r.service, r.region]));
   const dates = data.records.map((r) => r.date);
   const dataRange = { from: dates[0] ?? null, to: dates.at(-1) ?? null };
 
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
       if (req.method !== 'GET') return send(res, 405, { error: 'Method not allowed' });
@@ -110,7 +115,11 @@ export function createApp(data = loadData()) {
       console.error(err);
       return send(res, 500, { error: 'Internal error' });
     }
-  });
+  };
+}
+
+export function createApp(data = loadData()) {
+  return http.createServer(createHandler(data));
 }
 
 // Run directly: `node src/server.js` (or `npm start`).

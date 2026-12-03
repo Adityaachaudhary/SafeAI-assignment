@@ -20,3 +20,8 @@ coverage/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Vercel CLI project link (per machine)
+.vercel/
+
+.vercel
