@@ -5,7 +5,7 @@ services, boiled down to what changed, what needs attention, and what it costs.
 
 ```
 npm start        # http://localhost:3000
-npm test         # 22 tests
+npm test         # 24 tests
 ```
 
 Needs Node 20 or newer. There are **no dependencies**, so there is nothing to install.
@@ -44,7 +44,19 @@ are kept in the URL, so a view can be bookmarked.
 | `GET /api/quality` | every data issue found and what was done about it |
 | `GET /api/health` | liveness |
 
-Bad input (an unknown service, a malformed date, `from` after `to`) returns a 400 with a reason.
+Bad input returns a 400 with a reason: an unknown service, a malformed date, an impossible date
+such as `2026-02-30`, or `from` after `to`. Service names are case-insensitive.
+
+## Edge cases on the page
+
+| Situation | What the page does |
+|---|---|
+| Search or date range matches nothing | Says "No data matches these filters" everywhere instead of showing zeros that look real |
+| A single day selected | Shows the figures, and says there is no earlier period to compare with |
+| From date picked after To date | Swaps them and says so; each date picker also limits the other |
+| Link with an unknown service, or a malformed or impossible date | Ignores that filter, shows a short note, and loads the rest |
+| A day with no usable data | Marked × on the charts and never interpolated; the tooltip says how many services are missing that day |
+| p95 across several services | Not drawn, because percentiles can't be averaged; pick one service to see it |
 
 ## Rough edges in the data, and what I did
 
@@ -100,6 +112,10 @@ test/            node:test: cleaning rules, analysis on the real file, API end t
   date range and search filters, and the hover tooltips. That pass caught three bugs:
   "null" text appearing in the spend card and tooltip, colliding axis labels, and
   web-gateway's false +23% spend in the table.
+- A second pass loaded 13 different views, including every edge case above. It checked each
+  one for stray `null`/`NaN`/`-0.00` text, overlapping chart labels and wrong wording.
+  That turned up five more problems, all now fixed: zeros shown for empty results, "1 days",
+  crossed date pickers, impossible dates reaching the API, and a bad link leaving the page blank.
 
 ## One thing I'd change
 

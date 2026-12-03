@@ -112,9 +112,20 @@ function windowPhrase(sum) {
   return w.previous ? `${cur} vs ${fmtDate(w.previous.from)}–${fmtDate(w.previous.to)}` : cur;
 }
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 function renderKpis(sum) {
   const k = sum.kpis;
   const days = sum.windows.current?.days ?? 0;
+
+  if (!sum.services.length) {
+    // Nothing matches: say so instead of showing zeros that look like real readings.
+    const empty = (title) => [el('h3', {}, title), el('div', { class: 'big' }, '—'), el('p', {}, 'No data matches these filters.')];
+    fill($('#kpi-attention'), ...empty('Services needing attention'));
+    fill($('#kpi-errors'), ...empty('Error rate'));
+    fill($('#kpi-cost'), ...empty('Spend'));
+    return;
+  }
 
   fill($('#kpi-attention'),
     el('h3', {}, 'Services needing attention'),
@@ -123,19 +134,23 @@ function renderKpis(sum) {
   );
 
   fill($('#kpi-errors'),
-    el('h3', {}, `Error rate, last ${days} days`),
+    el('h3', {}, `Error rate, last ${plural(days, 'day')}`),
     el('div', { class: 'big' }, fmtPct(k.errorRate.current)),
-    el('p', {}, delta(k.errorRate.change, 'pp'), ` (was ${fmtPct(k.errorRate.previous)})`),
+    k.errorRate.previous === null
+      ? el('p', {}, 'No earlier period to compare with')
+      : el('p', {}, delta(k.errorRate.change, 'pp'), ` (was ${fmtPct(k.errorRate.previous)})`),
     el('p', {}, `${fmtInt(k.errorRate.failed)} failed requests`),
   );
 
   const mover = k.cost.biggestMover;
   fill($('#kpi-cost'),
-    el('h3', {}, `Spend, last ${days} days`),
+    el('h3', {}, `Spend, last ${plural(days, 'day')}`),
     el('div', { class: 'big' }, fmtUsd(k.cost.current)),
-    el('p', {}, delta(k.cost.change), ` (was ${fmtUsd(k.cost.previous)})`),
+    k.cost.previous === null
+      ? el('p', {}, 'No earlier period to compare with')
+      : el('p', {}, delta(k.cost.change), ` (was ${fmtUsd(k.cost.previous)})`),
     el('p', {}, `30-day run-rate ${fmtUsd(k.cost.monthlyRunRate)}`,
-      mover && Math.abs(mover.delta) >= 1 ? ` · biggest change: ${mover.service} ${mover.delta > 0 ? '+' : '−'}${fmtUsd(Math.abs(mover.delta))}` : ''),
+      mover && sum.services.length > 1 && Math.abs(mover.delta) >= 1 ? ` · biggest change: ${mover.service} ${mover.delta > 0 ? '+' : '−'}${fmtUsd(Math.abs(mover.delta))}` : ''),
     k.cost.estimatedRows
       ? el('p', { title: 'Missing or invalid cost rows are filled with that service’s average daily cost in the same window' },
           `Includes ${k.cost.estimatedRows} estimated service-day${k.cost.estimatedRows > 1 ? 's' : ''} (see Data notes)`)
@@ -160,7 +175,7 @@ function renderTable(sum) {
   const tbody = $('#services tbody');
   tbody.replaceChildren();
   $('#table-hint').textContent = sum.windows.current
-    ? `Last ${sum.windows.current.days} days (${windowPhrase(sum)}). Click a row to focus it.`
+    ? `Last ${plural(sum.windows.current.days, 'day')} (${windowPhrase(sum)}). Click a row to focus it.`
     : '';
   if (!sum.services.length) {
     tbody.append(el('tr', {}, el('td', { colspan: 7 }, 'No services match these filters.')));
@@ -238,7 +253,7 @@ function lineChart(fig, { title, unit, points, format, window: win, emptyText })
       const half = (W - L - R) / Math.max(points.length - 1, 1) / 2;
       s.append(svg('rect', { class: 'window-band', x: Math.max(L, x(i0) - half), y: T, width: Math.min(x(i1) + half, W - R) - Math.max(L, x(i0) - half), height: H - T - B }));
       const t = svg('text', { class: 'window-label', x: Math.min(x(i1) + half, W - R) - 2, y: T - 3, 'text-anchor': 'end' });
-      t.textContent = `last ${win.days} days`;
+      t.textContent = `last ${plural(win.days, 'day')}`;
       s.append(t);
     }
   }
@@ -349,7 +364,7 @@ function renderQuality(q) {
   ul.replaceChildren();
   const order = { error: 0, warning: 1, info: 2 };
   for (const i of [...q.issues].sort((a, b) => order[a.severity] - order[b.severity])) {
-    const where = [i.row ? `record #${i.row}` : null, i.date, i.service].filter(Boolean).join(' · ');
+    const where = [i.row ? `entry #${i.row} in the file` : null, i.date, i.service].filter(Boolean).join(' · ');
     ul.append(
       el('li', {},
         el('span', { class: 'sev' }, SEV_LABEL[i.severity] ?? i.severity),
@@ -386,9 +401,44 @@ async function load() {
     renderCharts(sum);
     renderMethod(sum.rules);
   } catch (err) {
-    $('#error').textContent = err.message;
+    if (seq !== loadSeq) return;
+    $('#error').textContent = `${err.message}. Adjust the filters or press Reset.`;
     $('#error').hidden = false;
   }
+}
+
+/**
+ * Clean filters that came from the URL or the date pickers before asking the
+ * API, so a bad link or an inverted range never leaves the page blank.
+ * Returns a note for anything we had to change.
+ */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// "2026-02-30" fits the pattern but is not a day.
+function isRealDate(v) {
+  if (!DATE_RE.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+function sanitize(services) {
+  const notes = [];
+  if (state.service && !services.includes(state.service.toLowerCase())) {
+    notes.push(`Unknown service "${state.service}" ignored`);
+    state.service = '';
+  } else state.service = state.service.toLowerCase();
+  for (const k of ['from', 'to']) {
+    if (state[k] && !isRealDate(state[k])) { notes.push(`Invalid ${k} date "${state[k]}" ignored`); state[k] = ''; }
+  }
+  if (state.from && state.to && state.from > state.to) {
+    [state.from, state.to] = [state.to, state.from];
+    notes.push('From was after To, so the dates were swapped');
+  }
+  return notes;
+}
+
+// Keep the two date pickers from crossing each other.
+function linkDatePickers(range) {
+  $('#f-from').max = state.to || range.to;
+  $('#f-to').min = state.from || range.from;
 }
 
 function setFilter(patch) {
@@ -398,22 +448,42 @@ function setFilter(patch) {
   load();
 }
 
+function showNote(text) {
+  const n = $('#notice');
+  n.textContent = text;
+  n.hidden = false;
+  clearTimeout(showNote.t);
+  showNote.t = setTimeout(() => { n.hidden = true; }, 8000);
+}
+
 async function init() {
   readUrl();
   const [svc, quality] = await Promise.all([api('/api/services'), api('/api/quality')]);
   const sel = $('#f-service');
   for (const s of svc.services) sel.append(el('option', { value: s.service }, s.service));
   for (const id of ['#f-from', '#f-to']) { $(id).min = svc.range.from; $(id).max = svc.range.to; }
+  const known = svc.services.map((s) => s.service);
+  const notes = sanitize(known);
   syncInputs();
+  writeUrl();
+  linkDatePickers(svc.range);
   renderQuality(quality);
 
+  const onDates = (patch) => {
+    Object.assign(state, patch);
+    const swapped = sanitize(known);
+    linkDatePickers(svc.range);
+    setFilter({});
+    if (swapped.length) showNote(swapped.join('. '));
+  };
   sel.addEventListener('change', () => setFilter({ service: sel.value }));
-  $('#f-from').addEventListener('change', (e) => setFilter({ from: e.target.value }));
-  $('#f-to').addEventListener('change', (e) => setFilter({ to: e.target.value }));
+  $('#f-from').addEventListener('change', (e) => onDates({ from: e.target.value }));
+  $('#f-to').addEventListener('change', (e) => onDates({ to: e.target.value }));
   let t;
   $('#f-q').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => setFilter({ q: e.target.value.trim() }), 200); });
-  $('#f-reset').addEventListener('click', () => setFilter({ service: '', from: '', to: '', q: '' }));
+  $('#f-reset').addEventListener('click', () => { setFilter({ service: '', from: '', to: '', q: '' }); linkDatePickers(svc.range); });
   await load();
+  if (notes.length) showNote(`${notes.join('. ')}.`);
 }
 
 init().catch((err) => {

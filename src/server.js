@@ -28,6 +28,12 @@ export function loadData(file = DEFAULT_DATA) {
 
 class BadRequest extends Error {}
 
+// "2026-02-30" matches the pattern but is not a day; JS would roll it to 2 Mar.
+function isRealDate(v) {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 function parseFilters(params, services) {
   const f = {};
   const service = params.get('service');
@@ -40,6 +46,7 @@ function parseFilters(params, services) {
     const v = params.get(key);
     if (v) {
       if (!DATE_RE.test(v)) throw new BadRequest(`"${key}" must be YYYY-MM-DD`);
+      if (!isRealDate(v)) throw new BadRequest(`"${key}" is not a real date`);
       f[key] = v;
     }
   }
