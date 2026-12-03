@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Service health — morning brief</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Service health</h1>
+      <p class="sub" id="subtitle">Loading…</p>
+    </div>
+  </header>
+
+  <form class="filters" id="filters" autocomplete="off" onsubmit="return false">
+    <label>Service
+      <select id="f-service"><option value="">All services</option></select>
+    </label>
+    <label>From <input type="date" id="f-from" /></label>
+    <label>To <input type="date" id="f-to" /></label>
+    <label class="grow">Search
+      <input type="search" id="f-q" placeholder="Service or region, e.g. pay, eu-west" />
+    </label>
+    <button type="button" id="f-reset">Reset</button>
+  </form>
+  <p class="error" id="error" hidden></p>
+
+  <main>
+    <section aria-labelledby="attention-h" class="attention" id="attention">
+      <h2 id="attention-h">Needs attention</h2>
+      <ul id="alerts"></ul>
+    </section>
+
+    <section class="kpis" aria-label="Key numbers">
+      <article class="kpi" id="kpi-attention"></article>
+      <article class="kpi" id="kpi-errors"></article>
+      <article class="kpi" id="kpi-cost"></article>
+    </section>
+
+    <section aria-labelledby="table-h">
+      <div class="section-head">
+        <h2 id="table-h">Services</h2>
+        <p class="hint" id="table-hint"></p>
+      </div>
+      <div class="table-wrap">
+        <table id="services">
+          <thead>
+            <tr>
+              <th scope="col">Status</th>
+              <th scope="col">Service</th>
+              <th scope="col" class="num">Requests</th>
+              <th scope="col" class="num">Error rate</th>
+              <th scope="col" class="num">Typical p95</th>
+              <th scope="col" class="num">Spend</th>
+              <th scope="col">Daily error rate</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="trend-h">
+      <div class="section-head">
+        <h2 id="trend-h">Daily trend</h2>
+        <p class="hint" id="trend-hint"></p>
+      </div>
+      <div class="charts">
+        <figure class="chart" id="chart-errors"></figure>
+        <figure class="chart" id="chart-p95"></figure>
+        <figure class="chart" id="chart-cost"></figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="quality-h" class="quality">
+      <h2 id="quality-h">Data notes</h2>
+      <p class="hint" id="quality-summary"></p>
+      <ul id="quality"></ul>
+    </section>
+
+    <footer class="method" id="method"></footer>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

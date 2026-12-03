@@ -1,0 +1,12 @@
+{
+  "name": "ops-morning-dashboard",
+  "version": "1.0.0",
+  "description": "Morning service-health page for an operations lead: a small API over 30 days of usage data and a page that shows it.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
